@@ -101,11 +101,14 @@ public class PlushiesLootTableModifier {
                 LootTable.Builder builder = LootTable.lootTable();
                 LootPool.Builder poolBuilder = LootPool.lootPool();
 
-                table.pools.stream().findFirst().get().entries.forEach(
-                        entry -> {
-                            poolBuilder.add(LootItem.lootTableItem(((LootItem) entry).item.value()));
-                        }
-                );
+                // A table with no pools, or a first entry that is not a LootItem,
+                // used to throw NoSuchElementException / ClassCastException here and
+                // abort loot generation. Copy only what we can copy safely.
+                table.pools.stream().findFirst().ifPresent(pool -> pool.entries.forEach(entry -> {
+                    if (entry instanceof LootItem lootItem) {
+                        poolBuilder.add(LootItem.lootTableItem(lootItem.item.value()));
+                    }
+                }));
                 poolBuilder.add(TagEntry.expandTag(PlushieTags.ARCHAEOLOGY_PLUSHIES_ITEMS).setWeight(2));
                 poolBuilder.add(TagEntry.expandTag(PlushieTags.RARE_ARCHAEOLOGY_PLUSHIES_ITEMS).setWeight(1));
                 builder.pool(poolBuilder.build());
