@@ -12,6 +12,7 @@ import net.minecraft.tags.TagEntry;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
@@ -39,9 +40,18 @@ public class VillageLootModifier extends LootModifier {
 
     @Override
     protected @Nonnull ObjectArrayList<ItemStack> doApply(@Nonnull ObjectArrayList<ItemStack> generatedLoot, @Nonnull LootContext context) {
+        // A tag can legitimately be empty (for example when a datapack removes a
+        // plushie). getRandomElement() then returns an empty Optional, and the old
+        // code called Optional#get() on it, which threw NoSuchElementException while
+        // the loot table was being rolled and produced empty/crashing chests
+        // (issues #12 and #19). Also guard the list itself so an empty "plushies"
+        // array cannot throw IllegalArgumentException on nextInt(0).
+        if (plushies.isEmpty()) {
+            return generatedLoot;
+        }
         if (context.getRandom().nextFloat() < chance) {
             TagEntry tagthing = plushies.get(context.getRandom().nextInt(plushies.size()));
-            Item item;
+            Item item = null;
             if (tagthing.isTag()) {
                 TagKey<Item> itemTag = TagKey.create(Registries.ITEM, tagthing.getId());
                 Optional<HolderSet.Named<Item>> tag = BuiltInRegistries.ITEM.getTag(itemTag);
@@ -49,7 +59,9 @@ public class VillageLootModifier extends LootModifier {
             } else {
                 item = BuiltInRegistries.ITEM.get(tagthing.getId());
             }
-            generatedLoot.add(new ItemStack(item));
+            if (item != null && item != Items.AIR) {
+                generatedLoot.add(new ItemStack(item));
+            }
         }
         return generatedLoot;
     }
